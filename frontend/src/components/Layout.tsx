@@ -1,4 +1,4 @@
-import { Moon, Sun, Home, Wrench, Archive } from 'lucide-react'
+import { Moon, Sun, Home, Wrench, Archive, Settings as SettingsIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, Outlet, useLocation } from 'react-router-dom'
 import { cn } from '@/lib/utils'
@@ -8,6 +8,7 @@ const navItems = [
   { to: '/properties', icon: Wrench, label: 'Properties' },
   { to: '/maintenance', icon: Wrench, label: 'Maintenance' },
   { to: '/archive', icon: Archive, label: 'Archive' },
+  { to: '/settings', icon: SettingsIcon, label: 'Settings' },
 ]
 
 export function Layout() {

@@ -7,6 +7,7 @@ from app.schemas.appliance import ApplianceSummary
 
 class SlotBase(BaseModel):
     name: str
+    category: str | None = None
 
 
 class SlotCreate(SlotBase):
@@ -15,6 +16,7 @@ class SlotCreate(SlotBase):
 
 class SlotUpdate(BaseModel):
     name: str | None = None
+    category: str | None = None
 
 
 class SlotRead(SlotBase):

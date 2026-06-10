@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Plus, Pencil, Trash2 } from 'lucide-react'
+import { Plus, Pencil, Trash2, Camera } from 'lucide-react'
 import { useProperties, useCreateProperty, useDeleteProperty, useUpdateProperty } from '@/api/hooks'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -43,7 +43,16 @@ export function Properties() {
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {properties?.map(p => (
-          <Card key={p.id}>
+          <Card key={p.id} className="overflow-hidden">
+            <Link to={`/properties/${p.id}`}>
+              <div className="h-40 bg-muted flex items-center justify-center -mx-0">
+                {p.photo_url ? (
+                  <img src={`/files/photos/${p.photo_url}`} alt={p.name} className="w-full h-full object-cover" />
+                ) : (
+                  <Camera className="h-10 w-10 text-muted-foreground/40" />
+                )}
+              </div>
+            </Link>
             <CardHeader className="flex-row items-start justify-between space-y-0">
               <div>
                 <Link to={`/properties/${p.id}`} className="hover:underline">

@@ -19,6 +19,7 @@ class PropertyUpdate(BaseModel):
 
 class PropertyRead(PropertyBase):
     id: int
+    photo_url: str | None = None
     created_at: datetime
     updated_at: datetime
 

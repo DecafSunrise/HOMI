@@ -7,7 +7,6 @@ class ApplianceBase(BaseModel):
     brand: str | None = None
     model: str | None = None
     serial_number: str | None = None
-    category: str | None = None
     purchase_date: date | None = None
     purchase_price: float | None = None
     expected_lifespan_years: float | None = None
@@ -23,7 +22,6 @@ class ApplianceUpdate(BaseModel):
     brand: str | None = None
     model: str | None = None
     serial_number: str | None = None
-    category: str | None = None
     purchase_date: date | None = None
     purchase_price: float | None = None
     expected_lifespan_years: float | None = None
@@ -37,11 +35,12 @@ class ApplianceSummary(BaseModel):
     id: int
     brand: str | None
     model: str | None
-    category: str | None
+    category: str | None = None
     status: str
     installed_at: datetime | None
     purchase_date: date | None
     age_years: float | None = None
+    photo_url: str | None = None
 
     model_config = {"from_attributes": True}
 
@@ -49,6 +48,7 @@ class ApplianceSummary(BaseModel):
 class ApplianceRead(ApplianceBase):
     id: int
     slot_id: int
+    category: str | None = None
     status: str
     removed_at: datetime | None
     created_at: datetime

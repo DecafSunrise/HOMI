@@ -1,7 +1,7 @@
-from datetime import date
+from datetime import date, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select, func
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -21,16 +21,35 @@ def _compute_age_years(purchase_date: date | None) -> float | None:
     return round(delta.days / 365.25, 1)
 
 
-def _make_appliance_summary(a: Appliance) -> ApplianceSummary:
+def _make_appliance_summary(a: Appliance, slot_category: str | None = None) -> ApplianceSummary:
+    photo_url = None
+    if a.photos:
+        primary = next((ph for ph in a.photos if ph.is_primary), None)
+        photo_url = (primary or sorted(a.photos, key=lambda x: x.uploaded_at or datetime.min, reverse=True)[0]).file_path
     return ApplianceSummary(
         id=a.id,
         brand=a.brand,
         model=a.model,
-        category=a.category,
+        category=slot_category or (a.slot.category if a.slot else None),
         status=a.status,
         installed_at=a.installed_at,
         purchase_date=a.purchase_date,
         age_years=_compute_age_years(a.purchase_date),
+        photo_url=photo_url,
+    )
+
+
+def _slot_to_read(slot: ApplianceSlot) -> SlotRead:
+    active = [a for a in slot.appliances if a.status == "active"]
+    current = _make_appliance_summary(active[0], slot.category) if active else None
+    return SlotRead(
+        id=slot.id,
+        property_id=slot.property_id,
+        name=slot.name,
+        category=slot.category,
+        created_at=slot.created_at,
+        appliance_count=len(slot.appliances),
+        current_appliance=current,
     )
 
 
@@ -39,23 +58,10 @@ async def list_slots(property_id: int, db: AsyncSession = Depends(get_db)):
     result = await db.execute(
         select(ApplianceSlot)
         .where(ApplianceSlot.property_id == property_id)
-        .options(selectinload(ApplianceSlot.appliances))
+        .options(selectinload(ApplianceSlot.appliances).selectinload(Appliance.photos))
         .order_by(ApplianceSlot.name)
     )
-    slots = result.scalars().all()
-    out = []
-    for s in slots:
-        active = [a for a in s.appliances if a.status == "active"]
-        current = _make_appliance_summary(active[0]) if active else None
-        out.append(SlotRead(
-            id=s.id,
-            property_id=s.property_id,
-            name=s.name,
-            created_at=s.created_at,
-            appliance_count=len(s.appliances),
-            current_appliance=current,
-        ))
-    return out
+    return [_slot_to_read(s) for s in result.scalars().all()]
 
 
 @router.post("/properties/{property_id}/slots", response_model=SlotRead, status_code=status.HTTP_201_CREATED)
@@ -66,7 +72,8 @@ async def create_slot(property_id: int, data: SlotCreate, db: AsyncSession = Dep
     await db.refresh(slot)
     return SlotRead(
         id=slot.id, property_id=slot.property_id, name=slot.name,
-        created_at=slot.created_at, appliance_count=0, current_appliance=None,
+        category=slot.category, created_at=slot.created_at,
+        appliance_count=0, current_appliance=None,
     )
 
 
@@ -74,25 +81,19 @@ async def create_slot(property_id: int, data: SlotCreate, db: AsyncSession = Dep
 async def get_slot(slot_id: int, db: AsyncSession = Depends(get_db)):
     result = await db.execute(
         select(ApplianceSlot).where(ApplianceSlot.id == slot_id)
-        .options(selectinload(ApplianceSlot.appliances))
+        .options(selectinload(ApplianceSlot.appliances).selectinload(Appliance.photos))
     )
     slot = result.scalar_one_or_none()
     if not slot:
         raise HTTPException(status_code=404, detail="Slot not found")
-    active = [a for a in slot.appliances if a.status == "active"]
-    current = _make_appliance_summary(active[0]) if active else None
-    return SlotRead(
-        id=slot.id, property_id=slot.property_id, name=slot.name,
-        created_at=slot.created_at, appliance_count=len(slot.appliances),
-        current_appliance=current,
-    )
+    return _slot_to_read(slot)
 
 
 @router.put("/slots/{slot_id}", response_model=SlotRead)
 async def update_slot(slot_id: int, data: SlotUpdate, db: AsyncSession = Depends(get_db)):
     result = await db.execute(
         select(ApplianceSlot).where(ApplianceSlot.id == slot_id)
-        .options(selectinload(ApplianceSlot.appliances))
+        .options(selectinload(ApplianceSlot.appliances).selectinload(Appliance.photos))
     )
     slot = result.scalar_one_or_none()
     if not slot:
@@ -100,20 +101,11 @@ async def update_slot(slot_id: int, data: SlotUpdate, db: AsyncSession = Depends
     for key, val in data.model_dump(exclude_unset=True).items():
         setattr(slot, key, val)
     await db.commit()
-    await db.refresh(slot)
-    # re-fetch with relations
     result = await db.execute(
         select(ApplianceSlot).where(ApplianceSlot.id == slot_id)
-        .options(selectinload(ApplianceSlot.appliances))
+        .options(selectinload(ApplianceSlot.appliances).selectinload(Appliance.photos))
     )
-    slot = result.scalar_one()
-    active = [a for a in slot.appliances if a.status == "active"]
-    current = _make_appliance_summary(active[0]) if active else None
-    return SlotRead(
-        id=slot.id, property_id=slot.property_id, name=slot.name,
-        created_at=slot.created_at, appliance_count=len(slot.appliances),
-        current_appliance=current,
-    )
+    return _slot_to_read(result.scalar_one())
 
 
 @router.delete("/slots/{slot_id}", status_code=status.HTTP_204_NO_CONTENT)

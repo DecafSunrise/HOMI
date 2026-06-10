@@ -16,3 +16,4 @@ class Property(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
 
     slots: Mapped[list["ApplianceSlot"]] = relationship(back_populates="property", cascade="all, delete-orphan")
+    photos: Mapped[list["PropertyPhoto"]] = relationship(back_populates="property", cascade="all, delete-orphan")

@@ -30,9 +30,9 @@ export const api = {
   getSlots: (propertyId: number) =>
     request<import('@/types').Slot[]>(`/properties/${propertyId}/slots`),
   getSlot: (slotId: number) => request<import('@/types').Slot>(`/slots/${slotId}`),
-  createSlot: (propertyId: number, data: { name: string }) =>
+  createSlot: (propertyId: number, data: { name: string; category?: string | null }) =>
     request<import('@/types').Slot>(`/properties/${propertyId}/slots`, { method: 'POST', body: JSON.stringify(data) }),
-  updateSlot: (slotId: number, data: { name?: string }) =>
+  updateSlot: (slotId: number, data: { name?: string; category?: string | null }) =>
     request<import('@/types').Slot>(`/slots/${slotId}`, { method: 'PUT', body: JSON.stringify(data) }),
   deleteSlot: (slotId: number) => request<void>(`/slots/${slotId}`, { method: 'DELETE' }),
 
@@ -68,4 +68,51 @@ export const api = {
     return fetch(`${BASE}/appliances/${applianceId}/photos`, { method: 'POST', body: form }).then(r => r.json())
   },
   deletePhoto: (photoId: number) => request<void>(`/photos/${photoId}`, { method: 'DELETE' }),
+
+  // Property photos
+  getPropertyPhotos: (propertyId: number) =>
+    request<import('@/types').PropertyPhoto[]>(`/properties/${propertyId}/photos`),
+  uploadPropertyPhoto: async (propertyId: number, file: File, caption?: string, isPrimary?: boolean) => {
+    const form = new FormData()
+    form.append('file', file)
+    if (caption) form.append('caption', caption)
+    if (isPrimary) form.append('is_primary', 'true')
+    const res = await fetch(`${BASE}/properties/${propertyId}/photos`, { method: 'POST', body: form })
+    if (!res.ok) {
+      const body = await res.text()
+      throw new Error(`HTTP ${res.status}: ${body}`)
+    }
+    return res.json()
+  },
+
+  // Repairs
+  getRepairs: (applianceId: number) =>
+    request<import('@/types').Repair[]>(`/appliances/${applianceId}/repairs`),
+  createRepair: (applianceId: number, data: Partial<import('@/types').Repair>) =>
+    request<import('@/types').Repair>(`/appliances/${applianceId}/repairs`, { method: 'POST', body: JSON.stringify(data) }),
+  updateRepair: (repairId: number, data: Partial<import('@/types').Repair>) =>
+    request<import('@/types').Repair>(`/repairs/${repairId}`, { method: 'PUT', body: JSON.stringify(data) }),
+  deleteRepair: (repairId: number) => request<void>(`/repairs/${repairId}`, { method: 'DELETE' }),
+
+  // Settings
+  exportAll: () => request<any>('/settings/export'),
+  clearDatabase: () => request<{ status: string }>('/settings/clear', { method: 'POST' }),
+  getPdfUrl: (extended: boolean) => `${BASE}/settings/export-pdf?extended=${extended}`,
+
+  // Documents
+  getDocuments: (applianceId: number) =>
+    request<import('@/types').ApplianceDocument[]>(`/appliances/${applianceId}/documents`),
+  uploadDocument: async (applianceId: number, file: File, title?: string, docType?: string) => {
+    const form = new FormData()
+    form.append('file', file)
+    if (title) form.append('title', title)
+    if (docType) form.append('doc_type', docType)
+    const res = await fetch(`${BASE}/appliances/${applianceId}/documents`, { method: 'POST', body: form })
+    if (!res.ok) {
+      const body = await res.text()
+      throw new Error(`HTTP ${res.status}: ${body}`)
+    }
+    return res.json()
+  },
+  deleteDocument: (documentId: number) => request<void>(`/documents/${documentId}`, { method: 'DELETE' }),
 }

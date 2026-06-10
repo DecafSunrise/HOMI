@@ -9,7 +9,7 @@ from app.database import get_db
 from app.defaults import CATEGORY_LIFESPANS
 from app.models.appliance import Appliance
 from app.models.slot import ApplianceSlot
-from app.schemas.appliance import ApplianceCreate, ApplianceRead, ApplianceUpdate, ApplianceSummary
+from app.schemas.appliance import ApplianceCreate, ApplianceRead, ApplianceUpdate
 
 router = APIRouter(prefix="/api", tags=["appliances"])
 
@@ -33,9 +33,10 @@ def _compute_life_remaining(purchase_date: date | None, lifespan: float | None) 
 def _appliance_to_read(a: Appliance) -> ApplianceRead:
     age = _compute_age(a.purchase_date)
     remaining, pct = _compute_life_remaining(a.purchase_date, a.expected_lifespan_years)
+    category = a.slot.category if a.slot else None
     return ApplianceRead(
         id=a.id, slot_id=a.slot_id, brand=a.brand, model=a.model,
-        serial_number=a.serial_number, category=a.category,
+        serial_number=a.serial_number, category=category,
         purchase_date=a.purchase_date, purchase_price=a.purchase_price,
         expected_lifespan_years=a.expected_lifespan_years, notes=a.notes,
         installed_at=a.installed_at, status=a.status, removed_at=a.removed_at,
@@ -53,6 +54,7 @@ async def get_lifespan_defaults():
 async def list_appliances(slot_id: int, db: AsyncSession = Depends(get_db)):
     result = await db.execute(
         select(Appliance).where(Appliance.slot_id == slot_id)
+        .options(selectinload(Appliance.slot))
         .order_by(Appliance.installed_at.desc().nullslast())
     )
     return [_appliance_to_read(a) for a in result.scalars().all()]
@@ -60,23 +62,27 @@ async def list_appliances(slot_id: int, db: AsyncSession = Depends(get_db)):
 
 @router.post("/slots/{slot_id}/appliances", response_model=ApplianceRead, status_code=status.HTTP_201_CREATED)
 async def create_appliance(slot_id: int, data: ApplianceCreate, db: AsyncSession = Depends(get_db)):
-    # verify slot exists
-    slot_result = await db.execute(select(ApplianceSlot).where(ApplianceSlot.id == slot_id))
-    if not slot_result.scalar_one_or_none():
+    slot_result = await db.execute(
+        select(ApplianceSlot).where(ApplianceSlot.id == slot_id)
+        .options(selectinload(ApplianceSlot.appliances))
+    )
+    slot = slot_result.scalar_one_or_none()
+    if not slot:
         raise HTTPException(status_code=404, detail="Slot not found")
 
     # archive current active appliance
-    result = await db.execute(
-        select(Appliance).where(Appliance.slot_id == slot_id, Appliance.status == "active")
-    )
-    current = result.scalar_one_or_none()
-    if current:
-        current.status = "removed"
-        current.removed_at = datetime.utcnow()
+    for a in slot.appliances:
+        if a.status == "active":
+            a.status = "removed"
+            a.removed_at = datetime.utcnow()
 
     payload = data.model_dump()
-    if payload.get("category") and not payload.get("expected_lifespan_years"):
-        payload["expected_lifespan_years"] = CATEGORY_LIFESPANS.get(payload["category"])
+    if slot.category and not payload.get("expected_lifespan_years"):
+        payload["expected_lifespan_years"] = CATEGORY_LIFESPANS.get(slot.category)
+    if payload.get("purchase_date") and not payload.get("installed_at"):
+        payload["installed_at"] = datetime.combine(payload["purchase_date"], datetime.min.time())
+    elif not payload.get("installed_at"):
+        payload["installed_at"] = datetime.utcnow()
 
     appliance = Appliance(slot_id=slot_id, status="active", **payload)
     db.add(appliance)
@@ -87,7 +93,10 @@ async def create_appliance(slot_id: int, data: ApplianceCreate, db: AsyncSession
 
 @router.get("/appliances/{appliance_id}", response_model=ApplianceRead)
 async def get_appliance(appliance_id: int, db: AsyncSession = Depends(get_db)):
-    result = await db.execute(select(Appliance).where(Appliance.id == appliance_id))
+    result = await db.execute(
+        select(Appliance).where(Appliance.id == appliance_id)
+        .options(selectinload(Appliance.slot))
+    )
     a = result.scalar_one_or_none()
     if not a:
         raise HTTPException(status_code=404, detail="Appliance not found")
@@ -96,7 +105,10 @@ async def get_appliance(appliance_id: int, db: AsyncSession = Depends(get_db)):
 
 @router.put("/appliances/{appliance_id}", response_model=ApplianceRead)
 async def update_appliance(appliance_id: int, data: ApplianceUpdate, db: AsyncSession = Depends(get_db)):
-    result = await db.execute(select(Appliance).where(Appliance.id == appliance_id))
+    result = await db.execute(
+        select(Appliance).where(Appliance.id == appliance_id)
+        .options(selectinload(Appliance.slot))
+    )
     a = result.scalar_one_or_none()
     if not a:
         raise HTTPException(status_code=404, detail="Appliance not found")

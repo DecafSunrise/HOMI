@@ -14,7 +14,6 @@ class Appliance(Base):
     brand: Mapped[str | None] = mapped_column(String(255), nullable=True)
     model: Mapped[str | None] = mapped_column(String(255), nullable=True)
     serial_number: Mapped[str | None] = mapped_column(String(255), nullable=True)
-    category: Mapped[str | None] = mapped_column(String(100), nullable=True)
     purchase_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     purchase_price: Mapped[float | None] = mapped_column(Float, nullable=True)
     expected_lifespan_years: Mapped[float | None] = mapped_column(Float, nullable=True)
@@ -28,3 +27,5 @@ class Appliance(Base):
     slot: Mapped["ApplianceSlot"] = relationship(back_populates="appliances")
     maintenance_tasks: Mapped[list["MaintenanceTask"]] = relationship(back_populates="appliance", cascade="all, delete-orphan")
     photos: Mapped[list["AppliancePhoto"]] = relationship(back_populates="appliance", cascade="all, delete-orphan")
+    documents: Mapped[list["ApplianceDocument"]] = relationship(back_populates="appliance", cascade="all, delete-orphan")
+    repairs: Mapped[list["Repair"]] = relationship(back_populates="appliance", cascade="all, delete-orphan")

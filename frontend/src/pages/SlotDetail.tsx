@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { ArrowLeft, Plus, Clock, DollarSign } from 'lucide-react'
+import { ArrowLeft, Plus, Clock, DollarSign, Settings } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { useSlot, useAppliances, useCreateAppliance } from '@/api/hooks'
 import { api } from '@/api/client'
@@ -14,6 +14,7 @@ import { Modal } from '@/components/ui/modal'
 import { Badge } from '@/components/ui/badge'
 
 const CATEGORIES = [
+  { value: '', label: 'None' },
   { value: 'refrigerator', label: 'Refrigerator' },
   { value: 'oven', label: 'Oven/Range' },
   { value: 'dishwasher', label: 'Dishwasher' },
@@ -33,26 +34,29 @@ export function SlotDetail() {
   const { id } = useParams<{ id: string }>()
   const slotId = Number(id)
   const navigate = useNavigate()
-  const { data: slot } = useSlot(slotId)
+  const { data: slot, refetch: refetchSlot } = useSlot(slotId)
   const { data: appliances } = useAppliances(slotId)
   const createAppliance = useCreateAppliance()
 
   const [showCreate, setShowCreate] = useState(false)
+  const [showEdit, setShowEdit] = useState(false)
   const { data: lifespanDefaults } = useQuery({
     queryKey: ['lifespan-defaults'],
     queryFn: () => api.getLifespanDefaults(),
   })
   const [form, setForm] = useState({
-    brand: '', model: '', serial_number: '', category: '',
+    brand: '', model: '', serial_number: '',
     purchase_date: '', purchase_price: '', expected_lifespan_years: '',
-    notes: '', installed_at: '',
+    notes: '',
   })
+  const [editForm, setEditForm] = useState({ name: '', category: '' })
 
   useEffect(() => {
-    if (form.category && lifespanDefaults?.[form.category]) {
-      setForm(f => ({ ...f, expected_lifespan_years: String(lifespanDefaults[form.category]) }))
+    const cat = slot?.category
+    if (cat && lifespanDefaults?.[cat] && !form.expected_lifespan_years) {
+      setForm(f => ({ ...f, expected_lifespan_years: String(lifespanDefaults[cat]) }))
     }
-  }, [form.category, lifespanDefaults])
+  }, [slot?.category, lifespanDefaults])
 
   const handleCreate = async () => {
     await createAppliance.mutateAsync({
@@ -60,15 +64,27 @@ export function SlotDetail() {
       brand: form.brand || null,
       model: form.model || null,
       serial_number: form.serial_number || null,
-      category: form.category || null,
       purchase_date: form.purchase_date || null,
       purchase_price: form.purchase_price ? Number(form.purchase_price) : null,
       expected_lifespan_years: form.expected_lifespan_years ? Number(form.expected_lifespan_years) : null,
       notes: form.notes || null,
-      installed_at: form.installed_at ? new Date(form.installed_at).toISOString() : null,
     })
     setShowCreate(false)
-    setForm({ brand: '', model: '', serial_number: '', category: '', purchase_date: '', purchase_price: '', expected_lifespan_years: '', notes: '', installed_at: '' })
+    setForm({ brand: '', model: '', serial_number: '', purchase_date: '', purchase_price: '', expected_lifespan_years: '', notes: '' })
+  }
+
+  const openEdit = () => {
+    setEditForm({ name: slot?.name ?? '', category: slot?.category ?? '' })
+    setShowEdit(true)
+  }
+
+  const handleEdit = async () => {
+    await api.updateSlot(slotId, {
+      name: editForm.name || undefined,
+      category: editForm.category || null,
+    })
+    setShowEdit(false)
+    refetchSlot()
   }
 
   return (
@@ -79,7 +95,9 @@ export function SlotDetail() {
         </Button>
         <div className="flex-1">
           <h1 className="text-2xl font-bold">{slot?.name ?? 'Loading...'}</h1>
+          {slot?.category && <p className="text-sm text-muted-foreground capitalize">{slot.category.replace('_', ' ')}</p>}
         </div>
+        <Button variant="outline" size="sm" onClick={openEdit}><Settings className="h-4 w-4" /> Edit</Button>
         <Button onClick={() => setShowCreate(true)}><Plus className="h-4 w-4" /> Install Appliance</Button>
       </div>
 
@@ -93,19 +111,16 @@ export function SlotDetail() {
           <div className="space-y-0">
             {appliances?.map((a, i) => (
               <div key={a.id} className="flex gap-4 pb-4 relative">
-                {/* Timeline connector */}
                 <div className="flex flex-col items-center">
                   <div className={`w-3 h-3 rounded-full border-2 ${a.status === 'active' ? 'bg-green-500 border-green-500' : 'bg-muted border-border'}`} />
                   {i < (appliances?.length ?? 0) - 1 && <div className="w-0.5 flex-1 bg-border mt-1" />}
                 </div>
-                {/* Content */}
                 <div className={`flex-1 pb-2 ${a.status === 'removed' ? 'opacity-50' : ''}`}>
                   <div className="flex items-center justify-between">
                     <div>
                       <p className="font-medium">
                         {a.brand ?? 'Unknown'} {a.model ?? ''}
                       </p>
-                      {a.category && <p className="text-xs text-muted-foreground">{a.category}</p>}
                     </div>
                     <div className="flex items-center gap-2">
                       <Badge variant={a.status === 'active' ? 'default' : 'secondary'}>{a.status}</Badge>
@@ -117,7 +132,7 @@ export function SlotDetail() {
                   <div className="flex items-center gap-4 text-xs text-muted-foreground mt-1">
                     {a.age_years != null && <span className="flex items-center gap-1"><Clock className="h-3 w-3" /> {a.age_years} yrs</span>}
                     {a.purchase_price != null && <span className="flex items-center gap-1"><DollarSign className="h-3 w-3" /> ${a.purchase_price}</span>}
-                    {a.installed_at && <span>Installed: {new Date(a.installed_at).toLocaleDateString()}</span>}
+                    {a.purchase_date && <span>Installed: {new Date(a.purchase_date).toLocaleDateString()}</span>}
                     {a.removed_at && <span>Removed: {new Date(a.removed_at).toLocaleDateString()}</span>}
                   </div>
                 </div>
@@ -139,15 +154,9 @@ export function SlotDetail() {
               <Input value={form.model} onChange={e => setForm(f => ({ ...f, model: e.target.value }))} />
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <Label>Serial #</Label>
-              <Input value={form.serial_number} onChange={e => setForm(f => ({ ...f, serial_number: e.target.value }))} />
-            </div>
-            <div>
-              <Label>Category</Label>
-              <Select options={CATEGORIES} value={form.category} onChange={e => setForm(f => ({ ...f, category: e.target.value }))} />
-            </div>
+          <div>
+            <Label>Serial #</Label>
+            <Input value={form.serial_number} onChange={e => setForm(f => ({ ...f, serial_number: e.target.value }))} />
           </div>
           <div className="grid grid-cols-3 gap-3">
             <div>
@@ -164,14 +173,24 @@ export function SlotDetail() {
             </div>
           </div>
           <div>
-            <Label>Install Date</Label>
-            <Input type="datetime-local" value={form.installed_at} onChange={e => setForm(f => ({ ...f, installed_at: e.target.value }))} />
-          </div>
-          <div>
             <Label>Notes</Label>
             <Textarea value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} />
           </div>
           <Button onClick={handleCreate} className="w-full">Install</Button>
+        </div>
+      </Modal>
+
+      <Modal open={showEdit} onClose={() => setShowEdit(false)} title="Edit Slot">
+        <div className="space-y-3">
+          <div>
+            <Label>Name</Label>
+            <Input value={editForm.name} onChange={e => setEditForm(f => ({ ...f, name: e.target.value }))} />
+          </div>
+          <div>
+            <Label>Category</Label>
+            <Select options={CATEGORIES} value={editForm.category} onChange={e => setEditForm(f => ({ ...f, category: e.target.value }))} />
+          </div>
+          <Button onClick={handleEdit} className="w-full">Save</Button>
         </div>
       </Modal>
     </div>

@@ -15,6 +15,7 @@ Open [http://localhost](http://localhost).
 - **Properties** — organize appliances by home or property
 - **Appliance Slots** — named positions (e.g. "Kitchen Refrigerator") with full lineage history — current + all previous units
 - **Photo uploads** — attach images to appliances
+- **Repair log** — per-appliance repair history with dates, costs, vendor tracking
 - **Maintenance tasks** — recurring schedules with due dates, completion tracking, and overdue alerts
 - **Lifecycle tracking** — purchase date, computed age, estimated life remaining with progress bar
 - **Dark mode** — toggle in sidebar, persisted to localStorage

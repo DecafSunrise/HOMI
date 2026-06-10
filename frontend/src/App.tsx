@@ -9,6 +9,8 @@ import { ApplianceDetail } from '@/pages/ApplianceDetail'
 import { Maintenance } from '@/pages/Maintenance'
 import { Archive } from '@/pages/Archive'
 
+import { Settings } from '@/pages/Settings'
+
 const qc = new QueryClient({ defaultOptions: { queries: { staleTime: 10_000 } } })
 
 export default function App() {
@@ -24,6 +26,7 @@ export default function App() {
             <Route path="/appliances/:id" element={<ApplianceDetail />} />
             <Route path="/maintenance" element={<Maintenance />} />
             <Route path="/archive" element={<Archive />} />
+            <Route path="/settings" element={<Settings />} />
           </Route>
         </Routes>
       </BrowserRouter>
