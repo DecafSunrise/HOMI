@@ -11,6 +11,7 @@ from app.models import *  # noqa: ensure models are loaded
 from app.routers import properties, slots, appliances, maintenance, photos, repairs
 from app.routers.settings import router as settings_router
 from app.routers.documents import router as documents_router
+from app.routers.dashboard import router as dashboard_router
 
 os.makedirs(settings.photos_dir, exist_ok=True)
 os.makedirs(settings.documents_dir, exist_ok=True)
@@ -45,3 +46,4 @@ app.include_router(photos.router)
 app.include_router(repairs.router)
 app.include_router(settings_router)
 app.include_router(documents_router)
+app.include_router(dashboard_router)

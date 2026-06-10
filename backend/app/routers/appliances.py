@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
@@ -74,7 +74,7 @@ async def create_appliance(slot_id: int, data: ApplianceCreate, db: AsyncSession
     for a in slot.appliances:
         if a.status == "active":
             a.status = "removed"
-            a.removed_at = datetime.utcnow()
+            a.removed_at = datetime.now(timezone.utc)
 
     payload = data.model_dump()
     if slot.category and not payload.get("expected_lifespan_years"):
@@ -82,7 +82,7 @@ async def create_appliance(slot_id: int, data: ApplianceCreate, db: AsyncSession
     if payload.get("purchase_date") and not payload.get("installed_at"):
         payload["installed_at"] = datetime.combine(payload["purchase_date"], datetime.min.time())
     elif not payload.get("installed_at"):
-        payload["installed_at"] = datetime.utcnow()
+        payload["installed_at"] = datetime.now(timezone.utc)
 
     appliance = Appliance(slot_id=slot_id, status="active", **payload)
     db.add(appliance)

@@ -1,37 +1,19 @@
-import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { Check, Trash2 } from 'lucide-react'
-import { api } from '@/api/client'
-import { useCompleteMaintenanceTask, useDeleteMaintenanceTask } from '@/api/hooks'
+import { useDashboardSummary, useCompleteMaintenanceTask, useDeleteMaintenanceTask } from '@/api/hooks'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
 
 export function Maintenance() {
   const completeTask = useCompleteMaintenanceTask()
   const deleteTask = useDeleteMaintenanceTask()
 
-  const { data: allTasks, isLoading } = useQuery({
-    queryKey: ['all-maintenance'],
-    queryFn: async () => {
-      const props = await api.getProperties()
-      const all: any[] = []
-      for (const p of props) {
-        const slots = await api.getSlots(p.id)
-        for (const s of slots) {
-          if (!s.current_appliance) continue
-          const tasks = await api.getMaintenance(s.current_appliance.id)
-          all.push(...tasks.map(t => ({ ...t, propertyName: p.name, slotName: s.name, appliance: s.current_appliance })))
-        }
-      }
-      return all
-    },
-  })
+  const { data, isLoading } = useDashboardSummary()
 
-  if (isLoading) return <p>Loading...</p>
+  if (isLoading || !data) return <p>Loading...</p>
 
-  const overdue = allTasks?.filter(t => t.overdue) ?? []
-  const upcoming = allTasks?.filter(t => !t.overdue && t.next_due_at) ?? []
+  const overdue = data.tasks?.filter((t: any) => t.overdue) ?? []
+  const upcoming = data.tasks?.filter((t: any) => !t.overdue && t.next_due_at) ?? []
 
   return (
     <div className="space-y-6">
@@ -41,7 +23,7 @@ export function Maintenance() {
         <Card>
           <CardHeader><CardTitle className="text-red-500">Overdue ({overdue.length})</CardTitle></CardHeader>
           <CardContent className="space-y-2">
-            {overdue.map(task => (
+            {overdue.map((task: any) => (
               <TaskRow key={task.id} task={task} onComplete={() => completeTask.mutate(task.id)} onDelete={() => deleteTask.mutate(task.id)} />
             ))}
           </CardContent>
@@ -54,7 +36,7 @@ export function Maintenance() {
           {upcoming.length === 0 && overdue.length === 0 && (
             <p className="text-sm text-muted-foreground">No maintenance tasks across any appliance.</p>
           )}
-          {upcoming.map(task => (
+          {upcoming.map((task: any) => (
             <TaskRow key={task.id} task={task} onComplete={() => completeTask.mutate(task.id)} onDelete={() => deleteTask.mutate(task.id)} />
           ))}
         </CardContent>
@@ -70,10 +52,10 @@ function TaskRow({ task, onComplete, onDelete }: { task: any; onComplete: () => 
         <p className="text-sm font-medium">{task.description}</p>
         <div className="flex items-center gap-2 text-xs text-muted-foreground mt-1">
           <Link to={`/appliances/${task.appliance_id}`} className="hover:underline">
-            {task.appliance?.brand} {task.appliance?.model}
+            {task.appliance_brand} {task.appliance_model}
           </Link>
           <span>·</span>
-          <span>{task.propertyName} / {task.slotName}</span>
+          <span>{task.property_name} / {task.slot_name}</span>
           {task.next_due_at && (
             <>
               <span>·</span>

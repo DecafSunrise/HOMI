@@ -1,5 +1,11 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useToast } from '@/components/Toast'
 import { api } from './client'
+
+function useOnError() {
+  const { toast } = useToast()
+  return (err: Error) => toast('error', err.message.replace('HTTP ', ''))
+}
 
 // ── Properties ──
 
@@ -13,17 +19,20 @@ export function useProperty(id: number) {
 
 export function useCreateProperty() {
   const qc = useQueryClient()
-  return useMutation({ mutationFn: api.createProperty, onSuccess: () => qc.invalidateQueries({ queryKey: ['properties'] }) })
+  const onError = useOnError()
+  return useMutation({ mutationFn: api.createProperty, onSuccess: () => qc.invalidateQueries({ queryKey: ['properties'] }), onError })
 }
 
 export function useUpdateProperty() {
   const qc = useQueryClient()
-  return useMutation({ mutationFn: ({ id, ...d }: { id: number } & Parameters<typeof api.updateProperty>[1]) => api.updateProperty(id, d), onSuccess: () => qc.invalidateQueries({ queryKey: ['properties'] }) })
+  const onError = useOnError()
+  return useMutation({ mutationFn: ({ id, ...d }: { id: number } & Parameters<typeof api.updateProperty>[1]) => api.updateProperty(id, d), onSuccess: () => qc.invalidateQueries({ queryKey: ['properties'] }), onError })
 }
 
 export function useDeleteProperty() {
   const qc = useQueryClient()
-  return useMutation({ mutationFn: api.deleteProperty, onSuccess: () => qc.invalidateQueries({ queryKey: ['properties'] }) })
+  const onError = useOnError()
+  return useMutation({ mutationFn: api.deleteProperty, onSuccess: () => qc.invalidateQueries({ queryKey: ['properties'] }), onError })
 }
 
 // ── Slots ──
@@ -38,17 +47,27 @@ export function useSlot(slotId: number) {
 
 export function useCreateSlot() {
   const qc = useQueryClient()
-  return useMutation({ mutationFn: ({ propertyId, ...d }: { propertyId: number; name: string; category?: string | null }) => api.createSlot(propertyId, d), onSuccess: () => qc.invalidateQueries({ queryKey: ['slots'] }) })
+  const onError = useOnError()
+  return useMutation({ mutationFn: ({ propertyId, ...d }: { propertyId: number; name: string; category?: string | null }) => api.createSlot(propertyId, d), onSuccess: () => qc.invalidateQueries({ queryKey: ['slots'] }), onError })
 }
 
 export function useUpdateSlot() {
   const qc = useQueryClient()
-  return useMutation({ mutationFn: ({ id, ...d }: { id: number } & Parameters<typeof api.updateSlot>[1]) => api.updateSlot(id, d), onSuccess: () => qc.invalidateQueries({ queryKey: ['slots'] }) })
+  const onError = useOnError()
+  return useMutation({
+    mutationFn: ({ id, ...d }: { id: number } & Parameters<typeof api.updateSlot>[1]) => api.updateSlot(id, d),
+    onSuccess: (_data, variables) => {
+      qc.invalidateQueries({ queryKey: ['slots'] })
+      qc.invalidateQueries({ queryKey: ['slot', variables.id] })
+    },
+    onError,
+  })
 }
 
 export function useDeleteSlot() {
   const qc = useQueryClient()
-  return useMutation({ mutationFn: api.deleteSlot, onSuccess: () => qc.invalidateQueries({ queryKey: ['slots'] }) })
+  const onError = useOnError()
+  return useMutation({ mutationFn: api.deleteSlot, onSuccess: () => qc.invalidateQueries({ queryKey: ['slots'] }), onError })
 }
 
 // ── Appliances ──
@@ -63,23 +82,27 @@ export function useAppliance(id: number) {
 
 export function useCreateAppliance() {
   const qc = useQueryClient()
-  return useMutation({ mutationFn: ({ slotId, ...d }: { slotId: number } & Parameters<typeof api.createAppliance>[1]) => api.createAppliance(slotId, d), onSuccess: () => qc.invalidateQueries({ queryKey: ['appliances'] }) })
+  const onError = useOnError()
+  return useMutation({ mutationFn: ({ slotId, ...d }: { slotId: number } & Parameters<typeof api.createAppliance>[1]) => api.createAppliance(slotId, d), onSuccess: () => qc.invalidateQueries({ queryKey: ['appliances'] }), onError })
 }
 
 export function useUpdateAppliance() {
   const qc = useQueryClient()
+  const onError = useOnError()
   return useMutation({
     mutationFn: ({ id, ...d }: { id: number } & Parameters<typeof api.updateAppliance>[1]) => api.updateAppliance(id, d),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['appliances'] })
       qc.invalidateQueries({ queryKey: ['appliance'] })
     },
+    onError,
   })
 }
 
 export function useDeleteAppliance() {
   const qc = useQueryClient()
-  return useMutation({ mutationFn: api.deleteAppliance, onSuccess: () => qc.invalidateQueries({ queryKey: ['appliances'] }) })
+  const onError = useOnError()
+  return useMutation({ mutationFn: api.deleteAppliance, onSuccess: () => qc.invalidateQueries({ queryKey: ['appliances'] }), onError })
 }
 
 // ── Maintenance ──
@@ -90,22 +113,32 @@ export function useMaintenance(applianceId: number) {
 
 export function useCreateMaintenanceTask() {
   const qc = useQueryClient()
-  return useMutation({ mutationFn: ({ applianceId, ...d }: { applianceId: number } & Parameters<typeof api.createMaintenance>[1]) => api.createMaintenance(applianceId, d), onSuccess: () => qc.invalidateQueries({ queryKey: ['maintenance'] }) })
+  const onError = useOnError()
+  return useMutation({ mutationFn: ({ applianceId, ...d }: { applianceId: number } & Parameters<typeof api.createMaintenance>[1]) => api.createMaintenance(applianceId, d), onSuccess: () => qc.invalidateQueries({ queryKey: ['maintenance'] }), onError })
 }
 
 export function useUpdateMaintenanceTask() {
   const qc = useQueryClient()
-  return useMutation({ mutationFn: ({ id, ...d }: { id: number } & Parameters<typeof api.updateMaintenance>[1]) => api.updateMaintenance(id, d), onSuccess: () => qc.invalidateQueries({ queryKey: ['maintenance'] }) })
+  const onError = useOnError()
+  return useMutation({ mutationFn: ({ id, ...d }: { id: number } & Parameters<typeof api.updateMaintenance>[1]) => api.updateMaintenance(id, d), onSuccess: () => qc.invalidateQueries({ queryKey: ['maintenance'] }), onError })
 }
 
 export function useDeleteMaintenanceTask() {
   const qc = useQueryClient()
-  return useMutation({ mutationFn: api.deleteMaintenance, onSuccess: () => qc.invalidateQueries({ queryKey: ['maintenance'] }) })
+  const onError = useOnError()
+  return useMutation({ mutationFn: api.deleteMaintenance, onSuccess: () => qc.invalidateQueries({ queryKey: ['maintenance'] }), onError })
 }
 
 export function useCompleteMaintenanceTask() {
   const qc = useQueryClient()
-  return useMutation({ mutationFn: api.completeMaintenance, onSuccess: () => qc.invalidateQueries({ queryKey: ['maintenance'] }) })
+  const onError = useOnError()
+  return useMutation({ mutationFn: api.completeMaintenance, onSuccess: () => qc.invalidateQueries({ queryKey: ['maintenance'] }), onError })
+}
+
+// ── Dashboard ──
+
+export function useDashboardSummary() {
+  return useQuery({ queryKey: ['dashboard-summary'], queryFn: api.getDashboardSummary, staleTime: 30000 })
 }
 
 // ── Photos ──
@@ -122,10 +155,12 @@ export function useRepairs(applianceId: number) {
 
 export function useCreateRepair() {
   const qc = useQueryClient()
-  return useMutation({ mutationFn: ({ applianceId, ...d }: { applianceId: number } & Parameters<typeof api.createRepair>[1]) => api.createRepair(applianceId, d), onSuccess: () => qc.invalidateQueries({ queryKey: ['repairs'] }) })
+  const onError = useOnError()
+  return useMutation({ mutationFn: ({ applianceId, ...d }: { applianceId: number } & Parameters<typeof api.createRepair>[1]) => api.createRepair(applianceId, d), onSuccess: () => qc.invalidateQueries({ queryKey: ['repairs'] }), onError })
 }
 
 export function useDeleteRepair() {
   const qc = useQueryClient()
-  return useMutation({ mutationFn: api.deleteRepair, onSuccess: () => qc.invalidateQueries({ queryKey: ['repairs'] }) })
+  const onError = useOnError()
+  return useMutation({ mutationFn: api.deleteRepair, onSuccess: () => qc.invalidateQueries({ queryKey: ['repairs'] }), onError })
 }

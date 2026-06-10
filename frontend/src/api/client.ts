@@ -94,6 +94,9 @@ export const api = {
     request<import('@/types').Repair>(`/repairs/${repairId}`, { method: 'PUT', body: JSON.stringify(data) }),
   deleteRepair: (repairId: number) => request<void>(`/repairs/${repairId}`, { method: 'DELETE' }),
 
+  // Dashboard
+  getDashboardSummary: () => request<any>('/dashboard/summary'),
+
   // Settings
   exportAll: () => request<any>('/settings/export'),
   clearDatabase: () => request<{ status: string }>('/settings/clear', { method: 'POST' }),

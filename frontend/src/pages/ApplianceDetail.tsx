@@ -1,16 +1,19 @@
 import { useRef, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { ArrowLeft, Pencil, Trash2, Plus, Camera, Check, Upload, Wrench, FileText } from 'lucide-react'
+import { ArrowLeft, Pencil, Trash2 } from 'lucide-react'
 import { useAppliance, usePhotos, useMaintenance, useUpdateAppliance, useDeleteAppliance, useCreateMaintenanceTask, useCompleteMaintenanceTask, useDeleteMaintenanceTask, useRepairs, useCreateRepair, useDeleteRepair } from '@/api/hooks'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/api/client'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
-import { Badge } from '@/components/ui/badge'
 import { Modal } from '@/components/ui/modal'
+import { ApplianceInfo } from '@/components/appliance/ApplianceInfo'
+import { AppliancePhotos } from '@/components/appliance/AppliancePhotos'
+import { MaintenanceSection } from '@/components/appliance/MaintenanceSection'
+import { RepairsSection } from '@/components/appliance/RepairsSection'
+import { DocumentsSection } from '@/components/appliance/DocumentsSection'
 
 export function ApplianceDetail() {
   const { id } = useParams<{ id: string }>()
@@ -88,15 +91,6 @@ export function ApplianceDetail() {
 
   if (isLoading || !appliance) return <p>Loading...</p>
 
-  const lifeYears = appliance.life_remaining_years
-  const lifePct = appliance.life_remaining_pct ?? 100
-  const lifeColor = lifeYears != null
-    ? lifeYears > 2 ? 'bg-green-500' : lifeYears > 1 ? 'bg-orange-500' : 'bg-red-500'
-    : 'bg-green-500'
-  const lifeTextColor = lifeYears != null
-    ? lifeYears > 2 ? 'text-green-600 dark:text-green-400' : lifeYears > 1 ? 'text-orange-600 dark:text-orange-400' : 'text-red-600 dark:text-red-400'
-    : ''
-
   const handleDelete = async () => {
     if (!confirm('Delete this appliance? This cannot be undone.')) return
     await deleteAppliance.mutateAsync(applianceId)
@@ -134,175 +128,41 @@ export function ApplianceDetail() {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        {/* Main Info */}
-        <Card className="md:col-span-2">
-          <CardHeader><CardTitle>Details</CardTitle></CardHeader>
-          <CardContent className="grid grid-cols-2 gap-4 text-sm">
-            <div><Label className="text-muted-foreground">Status</Label><p><Badge variant={appliance.status === 'active' ? 'default' : 'secondary'}>{appliance.status}</Badge></p></div>
-            <div><Label className="text-muted-foreground">Serial #</Label><p>{appliance.serial_number ?? '—'}</p></div>
-            <div><Label className="text-muted-foreground">Purchase Date</Label><p>{appliance.purchase_date ? new Date(appliance.purchase_date).toLocaleDateString() : '—'}</p></div>
-            <div><Label className="text-muted-foreground">Purchase Price</Label><p>{appliance.purchase_price != null ? `$${appliance.purchase_price.toFixed(2)}` : '—'}</p></div>
-            <div><Label className="text-muted-foreground">Age</Label><p>{appliance.age_years != null ? `${appliance.age_years} years` : '—'}</p></div>
-            <div><Label className="text-muted-foreground">Expected Lifespan</Label><p>{appliance.expected_lifespan_years ?? '—'} years</p></div>
-            <div className="col-span-2">
-              <Label className="text-muted-foreground">Life Remaining</Label>
-              {appliance.life_remaining_years != null ? (
-                <div className="space-y-1">
-                  <div className="h-2 w-full rounded-full bg-muted">
-                    <div className={`h-2 rounded-full ${lifeColor}`} style={{ width: `${lifePct}%` }} />
-                  </div>
-                  <p className={`text-xs ${lifeTextColor}`}>{appliance.life_remaining_years} years ({lifePct}%)</p>
-                </div>
-              ) : <p>—</p>}
-            </div>
-            <div className="col-span-2">
-              <Label className="text-muted-foreground">Notes</Label>
-              <p className="whitespace-pre-wrap">{appliance.notes ?? '—'}</p>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Photos */}
-        <Card>
-          <CardHeader className="flex-row items-center justify-between space-y-0">
-            <CardTitle>Photos</CardTitle>
-            <Button size="sm" variant="outline" onClick={() => fileInputRef.current?.click()}>
-              <Camera className="h-4 w-4" /> Upload
-            </Button>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              className="hidden"
-              onChange={handleUploadPhoto}
-            />
-          </CardHeader>
-          <CardContent className="space-y-2">
-            {photos?.length === 0 && <p className="text-sm text-muted-foreground">No photos.</p>}
-            {photos?.map(photo => (
-              <div key={photo.id} className="relative rounded-md overflow-hidden border group">
-                <img
-                  src={`/files/photos/${photo.file_path}`}
-                  alt={photo.caption ?? ''}
-                  className="w-full h-32 object-cover"
-                />
-                {photo.is_primary && <Badge className="absolute top-1 right-1">Primary</Badge>}
-                {photo.caption && <p className="text-xs p-1 text-muted-foreground">{photo.caption}</p>}
-              </div>
-            ))}
-          </CardContent>
-        </Card>
+        <ApplianceInfo appliance={appliance} />
+        <AppliancePhotos photos={photos} onUpload={() => fileInputRef.current?.click()} />
       </div>
 
-      {/* Maintenance Tasks */}
-      <Card>
-        <CardHeader className="flex-row items-center justify-between space-y-0">
-          <CardTitle>Maintenance Tasks</CardTitle>
-          <Button size="sm" onClick={() => setShowAddTask(true)}><Plus className="h-4 w-4" /> Add Task</Button>
-        </CardHeader>
-        <CardContent className="space-y-2">
-          {maintenance?.length === 0 && <p className="text-sm text-muted-foreground">No maintenance tasks.</p>}
-          {maintenance?.map(task => (
-            <div key={task.id} className={`flex items-center justify-between rounded-md border p-3 ${task.overdue ? 'border-red-500' : ''}`}>
-              <div>
-                <p className="text-sm font-medium">{task.description}</p>
-                <div className="flex items-center gap-3 text-xs text-muted-foreground mt-1">
-                  {task.interval_days && <span>Every {task.interval_days} days</span>}
-                  {task.last_completed_at && <span>Last: {new Date(task.last_completed_at).toLocaleDateString()}</span>}
-                  {task.next_due_at && (
-                    <span className={task.overdue ? 'text-red-500 font-semibold' : ''}>
-                      Due: {new Date(task.next_due_at).toLocaleDateString()}
-                    </span>
-                  )}
-                </div>
-              </div>
-              <div className="flex gap-1">
-                <Button variant="ghost" size="sm" onClick={() => completeTask.mutate(task.id)} title="Mark complete">
-                  <Check className="h-4 w-4 text-green-500" />
-                </Button>
-                <Button variant="ghost" size="sm" onClick={() => deleteTask.mutate(task.id)}>
-                  <Trash2 className="h-4 w-4" />
-                </Button>
-              </div>
-            </div>
-          ))}
-        </CardContent>
-      </Card>
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={handleUploadPhoto}
+      />
 
-      {/* Repairs */}
-      <Card>
-        <CardHeader className="flex-row items-center justify-between space-y-0">
-          <CardTitle>Repairs {totalRepairCost > 0 && <span className="text-sm font-normal text-muted-foreground">(Total: ${totalRepairCost.toFixed(2)})</span>}</CardTitle>
-          <Button size="sm" onClick={() => setShowAddRepair(true)}><Plus className="h-4 w-4" /> Log Repair</Button>
-        </CardHeader>
-        <CardContent className="space-y-2">
-          {repairs?.length === 0 && <p className="text-sm text-muted-foreground">No repairs logged.</p>}
-          {repairs?.map(r => (
-            <div key={r.id} className="flex items-start justify-between rounded-md border p-3">
-              <div>
-                <p className="text-sm font-medium">{r.description}</p>
-                <div className="flex items-center gap-3 text-xs text-muted-foreground mt-1">
-                  <span>{new Date(r.repair_date).toLocaleDateString()}</span>
-                  {r.cost != null && <span>${r.cost.toFixed(2)}</span>}
-                  {r.vendor && <span>{r.vendor}</span>}
-                </div>
-                {r.notes && <p className="text-xs text-muted-foreground mt-1">{r.notes}</p>}
-              </div>
-              <Button variant="ghost" size="sm" onClick={() => deleteRepair.mutate(r.id)}>
-                <Trash2 className="h-4 w-4" />
-              </Button>
-            </div>
-          ))}
-        </CardContent>
-      </Card>
+      <MaintenanceSection
+        tasks={maintenance}
+        onAdd={() => setShowAddTask(true)}
+        onComplete={(id) => completeTask.mutate(id)}
+        onDelete={(id) => deleteTask.mutate(id)}
+      />
 
-      {/* Documents */}
-      <Card>
-        <CardHeader className="flex-row items-center justify-between space-y-0">
-          <CardTitle>Documents</CardTitle>
-          <Button size="sm" onClick={() => setShowAddDoc(true)}><Plus className="h-4 w-4" /> Add Document</Button>
-        </CardHeader>
-        <CardContent className="space-y-2">
-          {documents?.length === 0 && <p className="text-sm text-muted-foreground">No documents.</p>}
-          {documents?.map(doc => {
-            const isImage = /\.(jpg|jpeg|png|gif|webp)$/i.test(doc.file_path)
-            return (
-              <div key={doc.id} className="flex items-center justify-between rounded-md border p-3">
-                <div className="flex items-center gap-3 min-w-0">
-                  {isImage ? (
-                    <img
-                      src={`/files/documents/${doc.file_path}`}
-                      alt=""
-                      className="h-10 w-10 shrink-0 rounded object-cover border"
-                    />
-                  ) : (
-                    <FileText className="h-5 w-5 shrink-0 text-muted-foreground" />
-                  )}
-                  <div className="min-w-0">
-                    <a
-                      href={`/files/documents/${doc.file_path}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-sm font-medium hover:underline truncate block"
-                    >
-                      {doc.title ?? doc.file_path}
-                    </a>
-                    {doc.doc_type && <p className="text-xs text-muted-foreground capitalize">{doc.doc_type.replace('_', ' ')}</p>}
-                  </div>
-                </div>
-                <Button variant="ghost" size="sm" onClick={async () => {
-                  await api.deleteDocument(doc.id)
-                  qc.invalidateQueries({ queryKey: ['documents', applianceId] })
-                }}>
-                  <Trash2 className="h-4 w-4" />
-                </Button>
-              </div>
-            )
-          })}
-        </CardContent>
-      </Card>
+      <RepairsSection
+        repairs={repairs}
+        totalCost={totalRepairCost}
+        onAdd={() => setShowAddRepair(true)}
+        onDelete={(id) => deleteRepair.mutate(id)}
+      />
 
-      {/* Edit Modal */}
+      <DocumentsSection
+        documents={documents}
+        onAdd={() => setShowAddDoc(true)}
+        onDelete={async (id) => {
+          await api.deleteDocument(id)
+          qc.invalidateQueries({ queryKey: ['documents', applianceId] })
+        }}
+      />
+
       <Modal open={showEdit} onClose={() => setShowEdit(false)} title="Edit Appliance">
         <div className="space-y-3">
           <ApplianceFormValues appliance={appliance} onSave={async (data) => {
@@ -312,7 +172,6 @@ export function ApplianceDetail() {
         </div>
       </Modal>
 
-      {/* Add Task Modal */}
       <Modal open={showAddTask} onClose={() => setShowAddTask(false)} title="Add Maintenance Task">
         <div className="space-y-3">
           <div>
@@ -327,7 +186,6 @@ export function ApplianceDetail() {
         </div>
       </Modal>
 
-      {/* Add Document Modal */}
       <Modal open={showAddDoc} onClose={() => { setShowAddDoc(false); setDocUploadError('') }} title="Add Document">
         <div className="space-y-3">
           <div>
@@ -360,7 +218,6 @@ export function ApplianceDetail() {
         </div>
       </Modal>
 
-      {/* Add Repair Modal */}
       <Modal open={showAddRepair} onClose={() => setShowAddRepair(false)} title="Log Repair">
         <div className="space-y-3">
           <div>

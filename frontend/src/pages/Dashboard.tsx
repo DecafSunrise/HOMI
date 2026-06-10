@@ -1,25 +1,13 @@
-import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
-import { Wrench, AlertTriangle, Calendar } from 'lucide-react'
-import { api } from '@/api/client'
+import { Home, Wrench, AlertTriangle, Calendar } from 'lucide-react'
+import { useDashboardSummary } from '@/api/hooks'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 
 export function Dashboard() {
-  const { data: properties } = useQuery({ queryKey: ['properties'], queryFn: api.getProperties })
+  const { data, isLoading } = useDashboardSummary()
 
-  const allSlots = useQuery({
-    queryKey: ['all-slots', properties],
-    queryFn: async () => {
-      if (!properties) return []
-      const results = await Promise.all(properties.map(p => api.getSlots(p.id)))
-      return results.flat()
-    },
-    enabled: !!properties?.length,
-  })
-
-  const totalAppliances = allSlots.data?.filter(s => s.current_appliance).length ?? 0
-  const activeSlots = allSlots.data?.filter(s => s.current_appliance?.status === 'active') ?? []
+  if (isLoading || !data) return <p>Loading...</p>
 
   return (
     <div className="space-y-6">
@@ -32,7 +20,7 @@ export function Dashboard() {
             <CardTitle className="text-sm font-medium">Properties</CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-3xl font-bold">{properties?.length ?? 0}</p>
+            <p className="text-3xl font-bold">{data.property_count}</p>
           </CardContent>
         </Card>
         <Card>
@@ -41,7 +29,7 @@ export function Dashboard() {
             <CardTitle className="text-sm font-medium">Appliances</CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-3xl font-bold">{totalAppliances}</p>
+            <p className="text-3xl font-bold">{data.appliance_count}</p>
           </CardContent>
         </Card>
         <Card>
@@ -50,7 +38,7 @@ export function Dashboard() {
             <CardTitle className="text-sm font-medium">Active Slots</CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-3xl font-bold">{activeSlots.length}</p>
+            <p className="text-3xl font-bold">{data.slot_count}</p>
           </CardContent>
         </Card>
       </div>
@@ -61,11 +49,20 @@ export function Dashboard() {
             <CardTitle>Properties</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2">
-            {properties?.length === 0 && <p className="text-muted-foreground text-sm">No properties yet.</p>}
-            {properties?.map(p => (
-              <Link key={p.id} to={`/properties/${p.id}`} className="block rounded-md border p-3 hover:bg-muted transition-colors">
-                <p className="font-medium">{p.name}</p>
-                {p.address && <p className="text-sm text-muted-foreground">{p.address}</p>}
+            {data.properties?.length === 0 && <p className="text-muted-foreground text-sm">No properties yet.</p>}
+            {data.properties?.map((p: any) => (
+              <Link key={p.id} to={`/properties/${p.id}`} className="flex items-center gap-3 rounded-md border p-3 hover:bg-muted transition-colors">
+                {p.photo_url ? (
+                  <img src={`/files/photos/${p.photo_url}`} alt="" className="h-10 w-10 shrink-0 rounded object-cover" />
+                ) : (
+                  <div className="h-10 w-10 shrink-0 rounded bg-muted flex items-center justify-center">
+                    <Home className="h-5 w-5 text-muted-foreground" />
+                  </div>
+                )}
+                <div className="min-w-0">
+                  <p className="font-medium truncate">{p.name}</p>
+                  {p.address && <p className="text-sm text-muted-foreground truncate">{p.address}</p>}
+                </div>
               </Link>
             ))}
             <Link to="/properties" className="block text-sm text-blue-500 hover:underline mt-2">
@@ -79,8 +76,8 @@ export function Dashboard() {
             <CardTitle>Recent Appliances</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2">
-            {allSlots.data?.length === 0 && <p className="text-muted-foreground text-sm">No appliances yet.</p>}
-            {allSlots.data?.slice(0, 10).map(slot => slot.current_appliance && (
+            {data.slots?.length === 0 && <p className="text-muted-foreground text-sm">No appliances yet.</p>}
+            {data.slots?.slice(0, 10).map((slot: any) => slot.current_appliance && (
               <Link
                 key={slot.current_appliance.id}
                 to={`/slots/${slot.id}`}

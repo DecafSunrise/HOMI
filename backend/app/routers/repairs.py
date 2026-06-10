@@ -14,7 +14,7 @@ router = APIRouter(prefix="/api", tags=["repairs"])
 async def list_repairs(appliance_id: int, db: AsyncSession = Depends(get_db)):
     result = await db.execute(
         select(Repair).where(Repair.appliance_id == appliance_id)
-        .order_by(Repair.date.desc())
+        .order_by(Repair.repair_date.desc())
     )
     return result.scalars().all()
 

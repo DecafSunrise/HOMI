@@ -1,32 +1,15 @@
-import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { Clock } from 'lucide-react'
-import { api } from '@/api/client'
+import { useDashboardSummary } from '@/api/hooks'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 
 export function Archive() {
-  const { data: appliances, isLoading } = useQuery({
-    queryKey: ['all-removed-appliances'],
-    queryFn: async () => {
-      const props = await api.getProperties()
-      const results: any[] = []
-      for (const p of props) {
-        const slots = await api.getSlots(p.id)
-        for (const s of slots) {
-          const apps = await api.getAppliances(s.id)
-          for (const a of apps) {
-            if (a.status === 'removed') {
-              results.push({ ...a, propertyName: p.name, slotName: s.name })
-            }
-          }
-        }
-      }
-      return results.sort((a, b) => new Date(b.removed_at ?? 0).getTime() - new Date(a.removed_at ?? 0).getTime())
-    },
-  })
+  const { data, isLoading } = useDashboardSummary()
 
-  if (isLoading) return <p>Loading...</p>
+  if (isLoading || !data) return <p>Loading...</p>
+
+  const removed = data.removed_appliances ?? []
 
   return (
     <div className="space-y-6">
@@ -34,10 +17,10 @@ export function Archive() {
       <p className="text-sm text-muted-foreground">Historically removed appliances — lineage of your home.</p>
 
       <Card>
-        <CardHeader><CardTitle>Removed Appliances ({appliances?.length ?? 0})</CardTitle></CardHeader>
+        <CardHeader><CardTitle>Removed Appliances ({removed.length})</CardTitle></CardHeader>
         <CardContent className="space-y-2">
-          {appliances?.length === 0 && <p className="text-sm text-muted-foreground">No removed appliances.</p>}
-          {appliances?.map(a => (
+          {removed.length === 0 && <p className="text-sm text-muted-foreground">No removed appliances.</p>}
+          {removed.map((a: any) => (
             <Link
               key={a.id}
               to={`/appliances/${a.id}`}
@@ -46,7 +29,7 @@ export function Archive() {
               <div>
                 <p className="text-sm font-medium">{a.brand ?? 'Unknown'} {a.model ?? ''}</p>
                 <p className="text-xs text-muted-foreground">
-                  {a.propertyName} / {a.slotName} · {a.category ?? 'General'}
+                  {a.property_name} / {a.slot_name} · {a.category ?? 'General'}
                 </p>
               </div>
               <div className="flex items-center gap-3 text-xs text-muted-foreground">
