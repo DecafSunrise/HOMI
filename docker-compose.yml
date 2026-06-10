@@ -5,8 +5,6 @@ services:
       - "8000:8000"
     volumes:
       - ./data:/app/data
-    environment:
-      - DATABASE_URL=sqlite+aiosqlite:///app/data/homi.db
     restart: unless-stopped
 
   frontend:

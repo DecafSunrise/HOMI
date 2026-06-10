@@ -1,7 +1,9 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { ArrowLeft, Pencil, Trash2, Plus, Camera, Check } from 'lucide-react'
+import { ArrowLeft, Pencil, Trash2, Plus, Camera, Check, Upload } from 'lucide-react'
 import { useAppliance, usePhotos, useMaintenance, useUpdateAppliance, useDeleteAppliance, useCreateMaintenanceTask, useCompleteMaintenanceTask, useDeleteMaintenanceTask } from '@/api/hooks'
+import { useQueryClient } from '@tanstack/react-query'
+import { api } from '@/api/client'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -27,6 +29,16 @@ export function ApplianceDetail() {
   const [showAddTask, setShowAddTask] = useState(false)
   const [taskDesc, setTaskDesc] = useState('')
   const [taskInterval, setTaskInterval] = useState('')
+  const fileInputRef = useRef<HTMLInputElement>(null)
+  const qc = useQueryClient()
+
+  const handleUploadPhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    await api.uploadPhoto(applianceId, file)
+    qc.invalidateQueries({ queryKey: ['photos', applianceId] })
+    if (fileInputRef.current) fileInputRef.current.value = ''
+  }
 
   if (isLoading || !appliance) return <p>Loading...</p>
 
@@ -102,11 +114,21 @@ export function ApplianceDetail() {
         <Card>
           <CardHeader className="flex-row items-center justify-between space-y-0">
             <CardTitle>Photos</CardTitle>
+            <Button size="sm" variant="outline" onClick={() => fileInputRef.current?.click()}>
+              <Camera className="h-4 w-4" /> Upload
+            </Button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={handleUploadPhoto}
+            />
           </CardHeader>
           <CardContent className="space-y-2">
             {photos?.length === 0 && <p className="text-sm text-muted-foreground">No photos.</p>}
             {photos?.map(photo => (
-              <div key={photo.id} className="relative rounded-md overflow-hidden border">
+              <div key={photo.id} className="relative rounded-md overflow-hidden border group">
                 <img
                   src={`/files/photos/${photo.file_path}`}
                   alt={photo.caption ?? ''}
