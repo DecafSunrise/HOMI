@@ -1,7 +1,9 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { ArrowLeft, Plus, Clock, DollarSign } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
 import { useSlot, useAppliances, useCreateAppliance } from '@/api/hooks'
+import { api } from '@/api/client'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -19,7 +21,11 @@ const CATEGORIES = [
   { value: 'washer', label: 'Washer' },
   { value: 'dryer', label: 'Dryer' },
   { value: 'hvac', label: 'HVAC' },
+  { value: 'furnace', label: 'Furnace' },
   { value: 'water_heater', label: 'Water Heater' },
+  { value: 'roof', label: 'Roof' },
+  { value: 'gutters', label: 'Gutters' },
+  { value: 'garage_door_opener', label: 'Garage Door Opener' },
   { value: 'other', label: 'Other' },
 ]
 
@@ -32,11 +38,21 @@ export function SlotDetail() {
   const createAppliance = useCreateAppliance()
 
   const [showCreate, setShowCreate] = useState(false)
+  const { data: lifespanDefaults } = useQuery({
+    queryKey: ['lifespan-defaults'],
+    queryFn: () => api.getLifespanDefaults(),
+  })
   const [form, setForm] = useState({
     brand: '', model: '', serial_number: '', category: '',
     purchase_date: '', purchase_price: '', expected_lifespan_years: '',
     notes: '', installed_at: '',
   })
+
+  useEffect(() => {
+    if (form.category && lifespanDefaults?.[form.category]) {
+      setForm(f => ({ ...f, expected_lifespan_years: String(lifespanDefaults[form.category]) }))
+    }
+  }, [form.category, lifespanDefaults])
 
   const handleCreate = async () => {
     await createAppliance.mutateAsync({

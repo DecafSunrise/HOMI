@@ -1,0 +1,18 @@
+CATEGORY_LIFESPANS: dict[str, float] = {
+    "refrigerator": 14,
+    "oven": 15,
+    "dishwasher": 12,
+    "microwave": 9,
+    "washer": 11,
+    "dryer": 13,
+    "hvac": 18,
+    "furnace": 18,
+    "water_heater": 12,
+    "freezer": 16,
+    "disposal": 12,
+    "hood": 14,
+    "roof": 25,
+    "gutters": 20,
+    "garage_door_opener": 12,
+    "other": 10,
+}

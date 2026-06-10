@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.database import get_db
+from app.defaults import CATEGORY_LIFESPANS
 from app.models.appliance import Appliance
 from app.models.slot import ApplianceSlot
 from app.schemas.appliance import ApplianceCreate, ApplianceRead, ApplianceUpdate, ApplianceSummary
@@ -43,6 +44,11 @@ def _appliance_to_read(a: Appliance) -> ApplianceRead:
     )
 
 
+@router.get("/defaults/lifespans")
+async def get_lifespan_defaults():
+    return CATEGORY_LIFESPANS
+
+
 @router.get("/slots/{slot_id}/appliances", response_model=list[ApplianceRead])
 async def list_appliances(slot_id: int, db: AsyncSession = Depends(get_db)):
     result = await db.execute(
@@ -68,7 +74,11 @@ async def create_appliance(slot_id: int, data: ApplianceCreate, db: AsyncSession
         current.status = "removed"
         current.removed_at = datetime.utcnow()
 
-    appliance = Appliance(slot_id=slot_id, status="active", **data.model_dump())
+    payload = data.model_dump()
+    if payload.get("category") and not payload.get("expected_lifespan_years"):
+        payload["expected_lifespan_years"] = CATEGORY_LIFESPANS.get(payload["category"])
+
+    appliance = Appliance(slot_id=slot_id, status="active", **payload)
     db.add(appliance)
     await db.commit()
     await db.refresh(appliance)

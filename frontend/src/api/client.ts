@@ -14,6 +14,8 @@ async function request<T>(url: string, options?: RequestInit): Promise<T> {
 }
 
 export const api = {
+  // Defaults
+  getLifespanDefaults: () => request<Record<string, number>>('/defaults/lifespans'),
   // Properties
   getProperties: () => request<import('@/types').Property[]>('/properties'),
   getProperty: (id: number) => request<import('@/types').Property>(`/properties/${id}`),
